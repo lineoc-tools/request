@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>Glass UI - Request Sender</title>
+
+<style>
+/* ======== 背景グラデーション + ガラス雰囲気 ======== */
+body {
+    margin: 0;
+    font-family: "Segoe UI", sans-serif;
+    height: 100vh;
+    background: linear-gradient(135deg, rgba(135,170,255,0.7), rgba(255,255,255,0.8));
+    backdrop-filter: blur(5px);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+/* ======== ガラスカード ======== */
+.container {
+    width: 520px;
+    background: rgba(255, 255, 255, 0.25);
+    border-radius: 20px;
+    padding: 30px;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.25);
+    backdrop-filter: blur(15px);
+    -webkit-backdrop-filter: blur(15px);
+    border: 1px solid rgba(255,255,255,0.4);
+}
+
+/* 見出し */
+h2 {
+    text-align: center;
+    color: #fff;
+    text-shadow: 0 2px 10px rgba(0,0,0,0.3);
+}
+
+/* ======== ラベル ======== */
+label {
+    display: block;
+    margin-top: 15px;
+    font-size: 15px;
+    font-weight: bold;
+    color: #f5f5f5;
+    text-shadow: 0 1px 5px rgba(0,0,0,0.3);
+}
+
+/* ======== 入力欄（透明ガラス） ======== */
+input, textarea, select {
+    width: 100%;
+    padding: 12px;
+    margin-top: 5px;
+    border-radius: 12px;
+    border: 1px solid rgba(255,255,255,0.5);
+    background: rgba(255,255,255,0.25);
+    color: #fff;
+    font-size: 14px;
+
+    box-shadow: inset 0 0 8px rgba(255,255,255,0.2);
+    backdrop-filter: blur(10px);
+    transition: .2s;
+}
+
+input:focus, textarea:focus, select:focus {
+    outline: none;
+    background: rgba(255,255,255,0.35);
+    box-shadow: 0 0 10px rgba(255,255,255,0.4);
+}
+
+textarea {
+    height: 80px;
+}
+
+/* ======== ガラスボタン ======== */
+button {
+    margin-top: 25px;
+    width: 48%;
+    padding: 14px;
+    font-size: 16px;
+    border-radius: 12px;
+    cursor: pointer;
+    font-weight: bold;
+    color: white;
+
+    border: 1px solid rgba(255,255,255,0.6);
+    background: rgba(255,255,255,0.25);
+    backdrop-filter: blur(10px);
+
+    box-shadow: 0 4px 10px rgba(0,0,0,0.25);
+    transition: .2s;
+}
+
+button:hover {
+    background: rgba(255,255,255,0.45);
+    transform: translateY(-3px);
+    box-shadow: 0 6px 14px rgba(0,0,0,0.35);
+}
+
+button:disabled {
+    background: rgba(150,150,150,0.2);
+    border-color: rgba(200,200,200,0.3);
+    cursor: not-allowed;
+}
+
+/* ======== ログ表示（ガラス＋黒背景） ======== */
+#output {
+    margin-top: 25px;
+    background: rgba(0,0,0,0.45);
+    color: white;
+    padding: 15px;
+    height: 320px;
+    overflow-y: auto;
+    font-size: 13px;
+    border-radius: 15px;
+    white-space: pre-wrap;
+
+    border: 1px solid rgba(255,255,255,0.3);
+    backdrop-filter: blur(8px);
+    box-shadow: inset 0 0 20px rgba(0,0,0,0.5);
+}
+
+/* 色分けログ */
+.log-success { color: #90ff90; }   /* 緑 */
+.log-error   { color: #ff8080; }   /* 赤 */
+.log-rate    { color: #ffe97a; }   /* 黄色 */
+
+</style>
+</head>
+<body>
+<div class="container">
+    <h2>Glass Request Sender</h2>
+
+    <label>URL：</label>
+    <input id="url" type="text" placeholder="https://example.com/api">
+
+    <label>HTTP</label>
+    <select id="method">
+        <option value="GET">GET</option>
+        <option value="POST">POST</option>
+        <option value="PUT">PUT</option>
+        <option value="DELETE">DELETE</option>
+    </select>
+
+    <label>header</label>
+    <textarea id="headers" placeholder='{"Authorization": "Bearer xxxx"}'></textarea>
+
+    <label>Body/payload</label>
+    <textarea id="body" placeholder='{"a": "a"}'></textarea>
+
+    <label>count</label>
+    <input id="count" type="number" value="1" min="1">
+
+    <div style="display:flex; justify-content:space-between;">
+        <button id="startBtn" onclick="sendRequests()">send</button>
+        <button id="stopBtn" disabled onclick="stopRequests()">stop</button>
+    </div>
+
+    <div id="output"></div>
+</div>
+
+<script>
+let stopFlag = false;
+
+function stopRequests() {
+    stopFlag = true;
+    document.getElementById("stopBtn").disabled = true;
+}
+
+async function sendRequests() {
+    stopFlag = false;
+
+    const url = document.getElementById("url").value;
+    const method = document.getElementById("method").value;
+    const count = parseInt(document.getElementById("count").value);
+    const output = document.getElementById("output");
+
+    const startBtn = document.getElementById("startBtn");
+    const stopBtn = document.getElementById("stopBtn");
+
+    // JSON パース
+    let headers = {};
+    let body = null;
+
+    try {
+        const h = document.getElementById("headers").value.trim();
+        if (h) headers = JSON.parse(h);
+    } catch {
+        output.innerHTML = "<span class='log-error'>ヘッダー JSON が無効です</span>";
+        return;
+    }
+
+    try {
+        const b = document.getElementById("body").value.trim();
+        if (b && method !== "GET") body = JSON.parse(b);
+    } catch {
+        output.innerHTML = "<span class='log-error'>Body JSON が無効です</span>";
+        return;
+    }
+
+    // ボタン制御
+    startBtn.disabled = true;
+    stopBtn.disabled = false;
+
+    output.innerHTML = "";
+
+    for (let i = 1; i <= count; i++) {
+        if (stopFlag) {
+            output.innerHTML += "\n--- 𝑻𝑯𝑬 𝑬𝑵𝑫____ ---\n";
+            break;
+        }
+
+        try {
+            const res = await fetch(url, {
+                method,
+                headers,
+                body: body ? JSON.stringify(body) : undefined
+            });
+
+            let data;
+            try {
+                data = await res.json();
+            } catch {
+                data = await res.text();
+            }
+
+            let cls = "log-success";
+            if (res.status === 429) cls = "log-rate";
+            else if (!res.ok) cls = "log-error";
+
+            output.innerHTML +=
+                `<div class="${cls}">#${i} [${res.status}] ${JSON.stringify(data, null, 2)}</div>\n`;
+
+        } catch (e) {
+            output.innerHTML += `<div class="log-error">#${i} ERROR: ${e}</div>`;
+        }
+    }
+
+    startBtn.disabled = false;
+    stopBtn.disabled = true;
+
+    output.innerHTML += "\n--- 𝑻𝑯𝑬 𝑬𝑵𝑫____ ---\n";
+}
+</script>
+
+</body>
+</html>
